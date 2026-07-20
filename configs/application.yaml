@@ -1,0 +1,79 @@
+app:
+  name: DrawPilot
+  env: "${APP_ENV:-local}"
+server:
+  addr: "${SERVER_ADDR:-:8091}"
+database:
+  required: ${MYSQL_REQUIRED:-false}
+  # 留空时以无持久化开发模式运行；Docker 部署由 MYSQL_DSN 显式提供。
+  dsn: "${MYSQL_DSN:-}"
+redis:
+  required: ${REDIS_REQUIRED:-false}
+  # 留空时不启用 Redis Streams 热事件缓存；MySQL 事件回放仍可用。
+  addr: "${REDIS_ADDR:-}"
+  password: "${REDIS_PASSWORD:-}"
+  db: ${REDIS_DB:-0}
+tools:
+  # 仅在显式启用并提供 Baidu Search MCP endpoint 后才会进行远程发现。
+  # allowed-tools 必须与 MCP 服务实际暴露的工具名一致，例如 web_search。
+  baidu-search:
+    enabled: ${BAIDU_SEARCH_ENABLED:-false}
+    base-uri: "${BAIDU_SEARCH_MCP_BASE_URI:-}"
+    sse-endpoint: "${BAIDU_SEARCH_MCP_SSE_ENDPOINT:-/sse}"
+    request-timeout: ${BAIDU_SEARCH_MCP_TIMEOUT_MS:-30000}
+    allowed-tools:
+      - "${BAIDU_SEARCH_MCP_TOOL:-web_search}"
+policy:
+  # 逗号分隔；命中后由 sensitiveWordPlugin 在模型调用前拒绝请求。
+  sensitive-terms: "${SENSITIVE_TERMS:-}"
+llm:
+  # OpenAI 兼容上游每次请求的整体超时；画图等多步 Agent 流程建议放宽
+  # 支持 Go time.ParseDuration 格式：30s / 2m / 5m / 1h，留空走默认 5m
+  request-timeout: 5m
+auth:
+  # 本地开发默认关闭；生产环境必须显式开启并通过环境变量提供 Ed25519 密钥。
+  enabled: ${AUTH_ENABLED:-false}
+  issuer: "${AUTH_ISSUER:-drawpilot}"
+  audience: "${AUTH_AUDIENCE:-drawpilot-api}"
+  ed25519-private-key: "${AUTH_ED25519_PRIVATE_KEY:-}"
+  ed25519-public-key: "${AUTH_ED25519_PUBLIC_KEY:-}"
+  access-ttl: "${AUTH_ACCESS_TTL:-15m}"
+  refresh-ttl: "${AUTH_REFRESH_TTL:-336h}"
+  cookie-secure: ${AUTH_COOKIE_SECURE:-false}
+rag:
+  # 启用后文档 Chunk 与查询会发送给指定的第三方 Embedding/Reranker 服务。
+  enabled: ${RAG_ENABLED:-false}
+  consent-required: ${RAG_CONSENT_REQUIRED:-true}
+  minio:
+    endpoint: "${MINIO_ENDPOINT:-}"
+    access-key: "${MINIO_ACCESS_KEY:-}"
+    secret-key: "${MINIO_SECRET_KEY:-}"
+    bucket: "${MINIO_BUCKET:-drawpilot-knowledge}"
+    use-ssl: ${MINIO_USE_SSL:-false}
+  qdrant:
+    endpoint: "${QDRANT_ENDPOINT:-}"
+    api-key: "${QDRANT_API_KEY:-}"
+    collection: "${QDRANT_COLLECTION:-drawpilot_knowledge}"
+    dimension: ${QDRANT_DIMENSION:-1024}
+  embedding:
+    base-url: "${RAG_EMBEDDING_BASE_URL:-}"
+    api-key: "${RAG_EMBEDDING_API_KEY:-}"
+    model: "${RAG_EMBEDDING_MODEL:-BAAI/bge-m3}"
+  reranker:
+    base-url: "${RAG_RERANKER_BASE_URL:-}"
+    api-key: "${RAG_RERANKER_API_KEY:-}"
+    model: "${RAG_RERANKER_MODEL:-BAAI/bge-reranker-v2-m3}"
+  chunking:
+    child-min-chars: 300
+    child-max-chars: 500
+    overlap-chars: 60
+    parent-max-chars: 1200
+    dense-candidates: 40
+    lexical-candidates: 40
+    rrf-limit: 30
+    rerank-limit: 6
+agent:
+  # 默认走真实 Google ADK v2 Runtime；设为 legacy 可临时回退旧 Runner。
+  runtime: "${AGENT_RUNTIME:-adk-v2}"
+  config-paths:
+    - configs/agent/agent-draw-io.yaml

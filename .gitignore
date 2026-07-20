@@ -1,0 +1,52 @@
+# Environment files and secrets. Commit only the documented templates.
+.env
+.env.*
+!.env.example
+!.env.*.example
+frontend/.env*
+!frontend/.env.local.example
+
+# Private keys, certificates and local secret-manager material.
+*.pem
+*.key
+*.p12
+*.pfx
+*.der
+*.crt
+.local-config
+frontend/.local-config
+
+# IDE and operating-system files.
+.idea/
+.vscode/
+.DS_Store
+
+# Go build and test output.
+/bin/
+/server
+/server-*
+*.test
+*.out
+coverage/
+coverage.out
+
+# Frontend dependencies and generated output.
+frontend/.next/
+frontend/node_modules/
+frontend/out/
+frontend/build/
+frontend/coverage/
+frontend/.vercel/
+
+# Local assistant/tool state and temporary files.
+/.superpowers/
+/.ua/
+/tmp/
+/tmp-*
+
+# Legacy copied skills are not referenced by the active Agent configuration.
+# Runtime skills are maintained in configs/skills/.
+/configs/agent/skills/
+
+# This local screenshot contains development account/activity information.
+docs/images/项目运行图.png

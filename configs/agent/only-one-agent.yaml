@@ -1,0 +1,31 @@
+ai:
+  agent:
+    config:
+      tables:
+        testAgent03:
+          app-name: testAgent03
+          agent:
+            agent-id: "100003"
+            agent-name: "single agent"
+            agent-desc: "single agent demo"
+          module:
+            ai-api:
+              base-url: ${OPENAI_BASE_URL}
+              api-key: ${OPENAI_API_KEY}
+              completions-path: "v1/chat/completions"
+              embeddings-path: "v1/embeddings"
+            chat-model:
+              model: "${OPENAI_MODEL:-gpt-4o-mini}"
+              tool-skills-list:
+                - type: "resource"
+                  path: "agent/skills"
+            agents:
+              - name: "onlyAgent"
+                description: "study plan helper"
+                instruction: |
+                  Build a beginner-friendly study plan from the user's request.
+            runner:
+              agent-name: "onlyAgent"
+              plugin-name-list:
+                - "myTestPlugin"
+                - "myLogPlugin"

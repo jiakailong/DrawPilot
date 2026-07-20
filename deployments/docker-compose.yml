@@ -1,0 +1,160 @@
+name: drawpilot
+
+services:
+  api:
+    image: drawpilot-api:local
+    build:
+      context: ..
+      dockerfile: deployments/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      SERVER_ADDR: :8091
+      MYSQL_REQUIRED: "true"
+      MYSQL_DSN: drawpilot:drawpilot@tcp(mysql:3306)/drawpilot?charset=utf8mb4&parseTime=True&loc=Local
+      REDIS_REQUIRED: "true"
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ""
+      REDIS_DB: "0"
+      AUTH_ENABLED: "true"
+      AUTH_ISSUER: ${AUTH_ISSUER:-drawpilot}
+      AUTH_AUDIENCE: ${AUTH_AUDIENCE:-drawpilot-api}
+      AUTH_ED25519_PRIVATE_KEY: ${AUTH_ED25519_PRIVATE_KEY:?set AUTH_ED25519_PRIVATE_KEY}
+      AUTH_ED25519_PUBLIC_KEY: ${AUTH_ED25519_PUBLIC_KEY:?set AUTH_ED25519_PUBLIC_KEY}
+      AUTH_ACCESS_TTL: ${AUTH_ACCESS_TTL:-15m}
+      AUTH_REFRESH_TTL: ${AUTH_REFRESH_TTL:-336h}
+      AUTH_COOKIE_SECURE: "true"
+      RAG_ENABLED: ${RAG_ENABLED:-false}
+      RAG_CONSENT_REQUIRED: ${RAG_CONSENT_REQUIRED:-true}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-drawpilot-minio}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-drawpilot-minio-password}
+      MINIO_BUCKET: ${MINIO_BUCKET:-drawpilot-knowledge}
+      MINIO_USE_SSL: "false"
+      QDRANT_ENDPOINT: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-drawpilot_knowledge}
+      QDRANT_DIMENSION: ${QDRANT_DIMENSION:-1024}
+      RAG_EMBEDDING_BASE_URL: ${RAG_EMBEDDING_BASE_URL:-}
+      RAG_EMBEDDING_API_KEY: ${RAG_EMBEDDING_API_KEY:-}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-BAAI/bge-m3}
+      RAG_RERANKER_BASE_URL: ${RAG_RERANKER_BASE_URL:-}
+      RAG_RERANKER_API_KEY: ${RAG_RERANKER_API_KEY:-}
+      RAG_RERANKER_MODEL: ${RAG_RERANKER_MODEL:-BAAI/bge-reranker-v2-m3}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:?set OPENAI_BASE_URL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      BAIDU_SEARCH_ENABLED: ${BAIDU_SEARCH_ENABLED:-false}
+      BAIDU_SEARCH_MCP_BASE_URI: ${BAIDU_SEARCH_MCP_BASE_URI:-}
+      BAIDU_SEARCH_MCP_SSE_ENDPOINT: ${BAIDU_SEARCH_MCP_SSE_ENDPOINT:-/sse}
+      BAIDU_SEARCH_MCP_TOOL: ${BAIDU_SEARCH_MCP_TOOL:-web_search}
+      SENSITIVE_TERMS: ${SENSITIVE_TERMS:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-8091}:8091"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8091/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - drawpilot
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-drawpilot-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-drawpilot}
+      MYSQL_USER: ${MYSQL_USER:-drawpilot}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-drawpilot}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-13306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/my.cnf:/etc/mysql/conf.d/drawpilot.cnf:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - drawpilot
+
+  redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-16379}:6379"
+    volumes:
+      - redis_data:/data
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    networks:
+      - drawpilot
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-drawpilot-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-drawpilot-minio-password}
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-19000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-19001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks:
+      - drawpilot
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${QDRANT_PORT:-16333}:6333"
+      - "127.0.0.1:${QDRANT_GRPC_PORT:-16334}:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - drawpilot
+
+volumes:
+  mysql_data:
+    name: drawpilot-mysql-data
+  redis_data:
+    name: drawpilot-redis-data
+  minio_data:
+    name: drawpilot-minio-data
+  qdrant_data:
+    name: drawpilot-qdrant-data
+
+networks:
+  drawpilot:
+    name: drawpilot-network
+    driver: bridge
