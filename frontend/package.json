@@ -15,7 +15,7 @@
   "dependencies": {
     "next": "16.1.6",
     "react": "19.2.3",
-    "react-dom": "19.2.3",
+    "react-dom": "19.2.7",
     "react-drawio": "^1.0.7"
   },
   "devDependencies": {
